@@ -48,8 +48,8 @@ function Assert-TrackedSource {
     if ($LASTEXITCODE -ne 0) { throw "Git index changed" }
 }
 Assert-TrackedSource
-Invoke-Checked "build" {
-    python -m PyInstaller --noconfirm --clean --noupx --onedir --windowed --name Wang `
+Invoke-Checked "generate pinned Windows spec" {
+    python -m PyInstaller.utils.cliutils.makespec --noupx --onedir --windowed --name Wang `
         --add-data "assets/app.js;assets" --add-data "assets/index.html;assets" --add-data "assets/style.css;assets" `
         --add-data "assets/recovery.html;assets" --add-data "assets/recovery.js;assets" --add-data "assets/recovery.css;assets" `
         --add-data "assets/literature.html;assets" --add-data "assets/literature.js;assets" --add-data "assets/literature.css;assets" `
@@ -57,6 +57,12 @@ Invoke-Checked "build" {
         --add-data "assets/ui-preferences.js;assets" --add-data "assets/ui-preferences.css;assets" --add-data "assets/zotero-local.js;assets" `
         --add-data "assets/wj-attachment-input.js;assets" --add-data "assets/wj-attachment-input.css;assets" `
         --collect-all webview --collect-all pypdf --collect-all pypdfium2 --collect-all pypdfium2_raw app.py
+}
+Invoke-Checked "set Windows system UCRT policy before COLLECT" {
+    python -m tooling.windows_system_crt Wang.spec
+}
+Invoke-Checked "build" {
+    python -m PyInstaller --noconfirm --clean Wang.spec
 }
 Assert-TrackedSource
 # Derive the expected members from the pinned PyInstaller COLLECT table, not
@@ -66,6 +72,9 @@ Copy-Item -LiteralPath README.md -Destination dist/Wang/
 $zip = Join-Path $PSScriptRoot "dist/Wang_V13_alpha_Windows_candidate.zip"
 Invoke-Checked "collect table validation" {
     python -m tooling.collect_inventory build/Wang/COLLECT-00.toc dist/Wang dist/collect-inventory.json
+}
+Invoke-Checked "verify collected Windows runtime policy" {
+    python -m tooling.windows_system_crt --verify dist/collect-inventory.json
 }
 $collect = Get-Content -Raw -LiteralPath "dist/collect-inventory.json" | ConvertFrom-Json -AsHashtable
 $internalFiles = @($collect.internal_hashes.Keys)
