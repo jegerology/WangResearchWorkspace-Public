@@ -2,6 +2,8 @@
 import argparse
 import ast
 import json
+import hashlib
+import re
 import os
 import sys
 from pathlib import Path
@@ -25,6 +27,19 @@ def inventory(toc, root, source_root, trusted_roots):
     names = MemberIndex()
     expected = {}
     inputs = {}
+    # Preserve useful failure evidence without publishing absolute host paths.
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        for dest, raw, kind in value[0]:
+            path = Path(raw).resolve(strict=True)
+            if kind == "EXECUTABLE" and dest == "Wang.exe" and path == (source_root / "build/Wang/Wang.exe").resolve():
+                print("Staged EXE SHA256:", digest(path), flush=True)
+            if kind == "EXECUTABLE" or dest.replace(chr(92), "/").startswith("assets/"):
+                continue
+            if not any(path.is_relative_to(p) for p in trusted_roots):
+                leaf = path.name if re.fullmatch(r"[A-Za-z0-9_.-]{1,100}\.(?:dll|pyd|zip)", path.name, re.I) else "redacted"
+                token = hashlib.sha256(dest.encode()).hexdigest()
+                print("Untrusted COLLECT member:", leaf, "destination SHA256:", token,
+                      "in checkout:", path.is_relative_to(source_root), flush=True)
     for row in value[0]:
         if not isinstance(row, tuple) or len(row) != 3 or not all(isinstance(x, str) for x in row):
             raise ValueError("Invalid COLLECT row")
