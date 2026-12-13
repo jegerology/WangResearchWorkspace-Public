@@ -11,7 +11,7 @@ from wj_review_import import import_review
 
 class Store:
     def __init__(self, root):
-        self.dir=Path(root); self.lock=threading.RLock(); self.notes={}; self.old={}
+        self.dir=Path(root).resolve(strict=True); self.lock=threading.RLock(); self.notes={}; self.old={}
         self.db=sqlite3.connect(':memory:'); self.db.row_factory=sqlite3.Row
         self.db.execute('CREATE TABLE files(id,name,sha,size)')
     def connect(self): return self.db

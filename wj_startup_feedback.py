@@ -44,7 +44,7 @@ def report_failure(error, argv, *, platform, frozen, stderr, dialog=native_error
         except (OSError, ValueError):
             pass
     # Automated restore, smoke tests and headless runs must never wait for a dialog.
-    if platform == 'win32' and frozen and not any(arg.split('=', 1)[0] in ('--no-browser', '--self-test', '--restore') for arg in argv):
+    if platform == 'win32' and frozen and not any(arg.split('=', 1)[0] in ('--no-browser', '--self-test', '--restore', '--index-local') for arg in argv):
         try:
             dialog(title, message)
         except Exception:

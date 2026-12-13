@@ -111,9 +111,29 @@ try {
     Invoke-Checked "post-restore bytes" { python -m tooling.portable_package verify-extraction $wang $zip }
     Get-Content -LiteralPath ($zip + ".sha256")
     Copy-Item -LiteralPath $fixtureZip -Destination dist/windows-synthetic.zip
+    # Bind the desktop result to the exact extracted executable and archive.
+    $desktopExe = Join-Path $wang "Wang.exe"
+    $desktopReport = Join-Path $PSScriptRoot "dist/windows-desktop-smoke.json"
+    $zipBefore = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+    $exeBefore = (Get-FileHash -LiteralPath $desktopExe -Algorithm SHA256).Hash.ToLowerInvariant()
+    $frozenReport = Get-Content -Raw -LiteralPath 'dist/windows-frozen-smoke.json' | ConvertFrom-Json
+    if ($frozenReport.exe_sha256 -ne $exeBefore -or $frozenReport.result -ne 'frozen_headless_pass') {
+        throw "Frozen probe does not match desktop executable"
+    }
     & ./tooling/windows_desktop_probe.ps1 -SyntheticBackup $fixtureZip -Exe (Join-Path $wang "Wang.exe") -ResultPath (Join-Path $PSScriptRoot "dist/windows-desktop-smoke.json")
     Assert-TrackedSource
     Invoke-Checked "post-desktop bytes" { python -m tooling.portable_package verify-extraction $wang $zip }
+    if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $zipBefore -or
+        (Get-FileHash -LiteralPath $desktopExe -Algorithm SHA256).Hash -ne $exeBefore) {
+        throw "Candidate changed during native desktop checks"
+    }
+    $desktopEvidence = Get-Content -Raw -LiteralPath $desktopReport | ConvertFrom-Json -AsHashtable
+    $desktopEvidence['source_sha'] = $sourceCommit
+    $desktopEvidence['zip_sha256'] = $zipBefore
+    $desktopEvidence['exe_sha256'] = $exeBefore
+    $desktopEvidence['run_id'] = $env:GITHUB_RUN_ID
+    $desktopEvidence['run_attempt'] = $env:GITHUB_RUN_ATTEMPT
+    $desktopEvidence | ConvertTo-Json -Depth 6 | Set-Content -Encoding utf8 -LiteralPath $desktopReport
 } finally {
     if (Test-Path -LiteralPath $testRoot) { Remove-Item -LiteralPath $testRoot -Recurse -Force }
 }

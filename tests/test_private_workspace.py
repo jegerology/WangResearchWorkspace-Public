@@ -13,7 +13,7 @@ from lit_fixture import sample_pdf
 class PrivateWorkspaceTests(unittest.TestCase):
     def test_adjacent_legacy_library_is_not_implicitly_loaded(self):
         with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
+            root = Path(tmp).resolve(strict=True)
             program = root / "program"
             library = program / "Library"
             library.mkdir(parents=True)
@@ -34,7 +34,7 @@ class PrivateWorkspaceTests(unittest.TestCase):
 
     def test_external_workspace_survives_program_switch_and_verified_restore(self):
         with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
+            root = Path(tmp).resolve(strict=True)
             p1, p2 = root / "program-v1", root / "program-v2"
             p1.mkdir()
             p2.mkdir()

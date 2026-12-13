@@ -128,6 +128,8 @@ class ExactPortableUpgrade(unittest.TestCase):
             stage_previous(previous,old)
             candidate.mkdir()
             for source in SOURCE.glob('*.py'):shutil.copy2(source,candidate/source.name)
+            (candidate/'tooling').mkdir()
+            shutil.copy2(SOURCE/'tooling'/'windows_member.py',candidate/'tooling'/'windows_member.py')
             shutil.copytree(SOURCE/'assets',candidate/'assets')
             no_seed(candidate)
             data=area/'external workspace'

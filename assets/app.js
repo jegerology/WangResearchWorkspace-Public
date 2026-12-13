@@ -408,8 +408,14 @@ view.innerHTML=`<div class="eyebrow">LOCAL WORKSPACE / 13 ALPHA</div><h1>设置�
 <label>数值 <input name="amount" inputmode="numeric" value="512"></label><label>单位 <select name="unit"><option value="bytes">字节</option><option>MiB</option><option>GiB</option></select></label>
 <div class="actions"><button name="save" class="primary">保存策略</button><button name="reset" type="button">填入默认</button><button name="reload" type="button">读取当前策略</button></div></form>
 <p role="status"></p><p class="sub">独立限制不变：文献上传及自动索引 20 MiB；大 PDF 可仅存原件，后续按页处理。知识草稿 16 MiB；超过 512 MiB 的备份用离线恢复。图片解码、AI 上下文、内存和磁盘仍有限制。</p></section>
+<section class="panel" id="wjLocalIndex" aria-labelledby="wjLocalIndexHeading"><h2 id="wjLocalIndexHeading">本地知识索引</h2>
+<p>仅在本机提取文字，不联网、不调用 AI。处理过程中请勿退出程序或同时编辑资料。扫描版、图片及超限文件可能仅保存原件。</p>
+<p id="wjIndexCoverage" role="status" aria-live="polite">正在读取索引状态…</p>
+<div class="actions"><button id="wjIndexResume" type="button" disabled>继续下一批索引</button><button id="wjIndexRetry" type="button" disabled>重试未提取项</button><button id="wjIndexRefresh" type="button">刷新索引状态</button></div>
+<p id="wjIndexResult" role="status" aria-live="polite"></p><p class="sub">单批最多100项、128 MiB；统计是有提取文字的文件数，不表示全部页已索引，不含 OCR 或语义检索。</p></section>
 <div class="panel"><h2>数据与隐私</h2><p>启动和正常退出尝试创建恢复点；今日已有文件时启动可跳过，本次不视为重新校验。当前候选版不自动删除旧恢复点；请关注磁盘空间，定期将已核验备份另存至独立位置。备份包括数据库、已登记原件及项目/导出文件。恢复时解压到新目录。导出知识的文本、脚本、HTML会自动归档；原版PDF仍使用浏览器打印另存。</p><p>本地助手默认仅检索，不调用模型。外部 API 仅在确认实际发送内容后调用，密钥不保存。不要把活跃 SQLite 放入多设备网盘同步目录。</p><p class="notice">此版本为开发预览：Windows桌面窗口、独立EXE和全套旧界面回归尚待Windows验收；真正云同步尚未实现。</p></div>`;
 mountArchivePolicy($('wjArchivePolicy'));
+mountLocalIndex($('wjLocalIndex'));
 if(new URLSearchParams(location.search).get('wj-settings')==='storage')$('wjArchiveHeading').focus();
 $('profileForm').onsubmit=async e=>{e.preventDefault();if(!profile)return;try{await api('/api/profile','POST',Object.fromEntries(new FormData(e.target)));toast('个人档案已保存')}catch(e){toast(e.message)}};
 wjMountRecoveryStatus($('wjDataRecovery'));
@@ -663,6 +669,50 @@ function archiveBytes(value, unit) {
   const bytes=Number(value)*rates[unit];
   if(!Number.isSafeInteger(bytes))throw Error('超出可精确表示的字节范围。');
   return bytes;
+}
+let wjIndexBusy=false;
+function mountLocalIndex(host){
+  const coverage=host.querySelector('#wjIndexCoverage'),result=host.querySelector('#wjIndexResult');
+  const resume=host.querySelector('#wjIndexResume'),retry=host.querySelector('#wjIndexRetry'),refresh=host.querySelector('#wjIndexRefresh');
+  let known=null,loading=false;
+  function lock(){
+    resume.disabled=loading||wjIndexBusy||!known||!known.pending;
+    retry.disabled=loading||wjIndexBusy||!known||!known.original_only;
+    refresh.disabled=loading||wjIndexBusy;
+  }
+  function show(state){
+    for(const key of ['files','with_extracted_text','pending','original_only','notes','note_categories']){
+      if(!Number.isSafeInteger(state[key])||state[key]<0)throw Error('索引状态无效');
+    }
+    if(state.with_extracted_text+state.pending+state.original_only!==state.files)throw Error('索引计数不一致');
+    known=state;
+    coverage.textContent='原件 '+state.files+' · 有提取文字 '+state.with_extracted_text+' · 待处理 '+state.pending+' · 仅原件 '+state.original_only+'；笔记 '+state.notes+'，分类 '+state.note_categories+'。索引统计不代表原件完整性校验。';
+  }
+  async function load(){
+    if(loading||wjIndexBusy)return;
+    loading=true;lock();
+    try{show(await api('/api/local-index'));}catch{known=null;coverage.textContent='无法读取索引状态，请刷新。';}
+    finally{loading=false;lock();}
+  }
+  async function run(retryFailed){
+    if(wjIndexBusy||loading||!known)return;
+    if(!confirm(retryFailed?'重试未提取项？仅在本地处理，不修改原件。':'继续处理一批本地索引？请保持程序开启。'))return;
+    wjIndexBusy=true;lock();result.textContent='正在本地处理本批，完成前请勿退出…';
+    const guard=e=>{e.preventDefault();e.returnValue='';};
+    window.addEventListener('beforeunload',guard);
+    try{
+      const state=await api('/api/local-index','POST',{confirmed:true,retry:retryFailed});
+      show(state);
+      result.textContent='本批新增提取 '+state.newly_indexed+' 项；剩余待处理 '+state.pending+' 项。';
+    }catch{known=null;result.textContent='未收到本批成功确认，请刷新状态并核查原件。';}
+    finally{
+      window.removeEventListener('beforeunload',guard);wjIndexBusy=false;lock();
+      // Another settings view may have been mounted while this request ran.
+      if(!host.isConnected){const current=document.getElementById('wjLocalIndex');if(current)mountLocalIndex(current);}
+      else await load();
+    }
+  }
+  resume.onclick=()=>run(false);retry.onclick=()=>run(true);refresh.onclick=load;load();
 }
 function mountArchivePolicy(host){
   const form=host.querySelector('form'), field=form.elements, status=host.querySelector('[role=status]');

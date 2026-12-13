@@ -81,7 +81,7 @@ def initialize_workspace(root):
     atomic_write(meta,json.dumps(data,ensure_ascii=False).encode())
     return data
 
-def select_location(explicit,choose=False,headless=False):
+def select_location(explicit,choose=False,headless=False,*,chooser=None):
     config_root=Path(os.environ.get("LOCALAPPDATA",str(Path.home()/".config")))/"WangResearchWorkspace"
     cfg=config_root/"location.json"
     saved={}
@@ -99,6 +99,9 @@ def select_location(explicit,choose=False,headless=False):
     else:choose=True
     if not explicit and choose:
         if headless:raise ValueError("请使用 --data-dir 指定已有或新工作空间")
+        if chooser is not None:
+            selected=chooser(Path(candidate) if candidate and Path(candidate).is_dir() else Path.home())
+            return (Path(selected) if selected else None),cfg
         import tkinter as tk
         from tkinter import filedialog
         r=tk.Tk();r.withdraw()
@@ -358,7 +361,7 @@ def workspace_backup(root,db,target):
             sync_directory(target.parent)
         finally:Path(tmp).unlink(missing_ok=True)
 
-def workspace_restore(archive,destination):
+def workspace_restore(archive,destination,*,before_publish=None):
     target=Path(destination).expanduser()
     if target.exists() or target.is_symlink():
         raise FileExistsError("恢复目标必须是不存在的新目录")
@@ -382,10 +385,13 @@ def workspace_restore(archive,destination):
             for entry in stage.iterdir():
                 entry.rename(target/entry.name)
             sync_directory(target)
-            marker.unlink()
         except Exception:
             shutil.rmtree(target)
             raise
+        # Verification failure or termination leaves an unopenable copy.
+        if before_publish is not None:
+            before_publish(target)
+        marker.unlink()
         # Do not delete a complete restored directory if this last barrier fails.
         # Report failure rather than claiming durable publication.
         sync_directory(target)
