@@ -1,0 +1,8 @@
+#wjContextDialog{box-sizing:border-box;width:min(660px,94vw);max-height:90vh;overflow:auto;padding:18px;border:1px solid currentColor;border-radius:12px;color:CanvasText;background:Canvas}
+#wjContextDialog label{display:block;margin:8px 0}
+#wjContextDialog label span{display:block;font-size:.88em;margin-bottom:4px}
+#wjContextDialog textarea,#wjContextDialog input[type=text],#wjContextDialog select{box-sizing:border-box;max-width:100%;width:100%}
+#wjContextDialog button{margin:4px 4px 4px 0}
+#wjContextDialog details{margin:10px 0;padding:8px;border:1px solid color-mix(in srgb,currentColor 22%,transparent);border-radius:7px}
+#wjContextDialog pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:40vh;overflow:auto}
+#wjContextDialog::backdrop{background:rgba(0,0,0,.35)}

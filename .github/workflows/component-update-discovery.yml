@@ -1,0 +1,32 @@
+name: Component update discovery (proposal only)
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 3 * * 1'
+permissions:
+  contents: read
+jobs:
+  discover:
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.11.9'
+      - name: Reject unexpected tracked data files and links
+        run: python -m tooling.public_source_guard
+      - name: Test deterministic component review contract
+        run: python -m unittest discover -s tests -p test_wj_component_updates.py -v
+      - name: Discover version hints without installing anything
+        run: python -m tooling.component_inventory --check-updates --output "$RUNNER_TEMP/component-inventory.json"
+      - name: Retain read-only version report
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: WJ-component-update-discovery
+          path: ${{ runner.temp }}/component-inventory.json
+          if-no-files-found: error
+          retention-days: 14

@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wang · 文献阅读</title><link rel="stylesheet" href="/literature.css"><script src="/literature.js" defer></script><link rel="stylesheet" href="/context-assistant.css"><script src="/context-assistant.js" defer></script><link rel="stylesheet" href="/ui-preferences.css"><script src="/ui-preferences.js" defer></script><script src="/zotero-local.js" defer></script></head>
+<body>
+<header class="top"><a href="/" id="returnDesk">← 返回工作台</a><div><strong>文献阅读</strong><span id="readerScope">本机 PDF、批注与摘要</span></div><button data-context-ai type="button">上下文 AI</button><button type="button" id="wjZoteroOpen">Zotero 题录</button></header>
+<div class="reader-layout-actions" aria-label="阅读布局"><button id="wjReaderLeft" type="button" aria-controls="library" aria-expanded="true">折叠文献库</button><button id="wjReaderRight" type="button" aria-controls="annotations" aria-expanded="true">折叠批注</button><button id="wjReaderReset" type="button">恢复布局</button><button id="wjReaderSave" type="button">保存阅读布局</button><span id="wjReaderSaved" role="status" aria-live="polite">正在读取布局</span></div>
+<div id="status" role="status" aria-live="polite">正在读取本地文献库…</div>
+<main id="layout">
+  <aside id="library" class="panel" aria-label="本地文献库"></aside>
+  <div id="wjReaderLeftGrip" class="reader-grip" role="separator" tabindex="0" aria-label="调整文献库宽度" aria-orientation="vertical" aria-controls="library" aria-valuemin="180" aria-valuemax="600" aria-valuenow="260"></div>
+  <section id="article" class="panel" aria-label="文章阅读区"></section>
+  <div id="wjReaderRightGrip" class="reader-grip" role="separator" tabindex="0" aria-label="调整批注宽度" aria-orientation="vertical" aria-controls="annotations" aria-valuemin="180" aria-valuemax="600" aria-valuenow="300"></div>
+  <aside id="annotations" class="panel" aria-label="批注与读书摘要"></aside>
+</main>
+<dialog id="wjZoteroPanel" aria-labelledby="wjZoteroTitle">
+  <h2 id="wjZoteroTitle">本机 Zotero 个人文献库</h2>
+  <p>只读题录。不导入附件，不同步、不写回 Zotero。</p>
+  <button type="button" id="wjZoteroList">读取收藏夹</button>
+  <button type="button" id="wjZoteroClose">关闭</button>
+  <p role="status">尚未读取。</p>
+  <ul></ul>
+</dialog>
+</body></html>

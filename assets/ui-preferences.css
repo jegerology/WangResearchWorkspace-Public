@@ -1,0 +1,103 @@
+/* Shared screen typography; exports and the dedicated print sheet retain their own styles. */
+@media screen {
+  :root[data-wj-text-size=small]{font-size:14px;--wj-font-scale:.875}
+  :root[data-wj-text-size=large]{font-size:18px;--wj-font-scale:1.125}
+  :root[data-wj-text-size=extra_large]{font-size:20px;--wj-font-scale:1.25}
+  :root[data-wj-text-size=huge]{font-size:22px;--wj-font-scale:1.375}
+  :root[data-wj-font-family=sans]{--wj-font-family:"Microsoft YaHei","PingFang SC","Noto Sans CJK SC",Arial,sans-serif}
+  :root[data-wj-font-family=serif]{--wj-font-family:"Times New Roman","SimSun","Songti SC","Noto Serif CJK SC",serif}
+  :root[data-wj-font-family=mono]{--wj-font-family:Consolas,"Cascadia Mono","Microsoft YaHei",monospace}
+  :root:is([data-wj-font-family=sans],[data-wj-font-family=serif],[data-wj-font-family=mono]) :is(body,.doc,button,input,select,textarea){
+    font-family:var(--wj-font-family)
+  }
+  :root[data-wj-line-spacing=compact] :is(.content,.reading-text,.doc,textarea){line-height:1.45}
+  :root[data-wj-line-spacing=relaxed] :is(.content,.reading-text,.doc,textarea){line-height:2}
+}
+:root[data-wj-reading-width=narrow] :is(.reading-pane,.document-focus #detail,.doc){max-width:48rem;margin-inline:auto}
+:root[data-wj-reading-width=wide] :is(.reading-pane,.document-focus #detail,.doc){max-width:none}
+:root[data-wj-reading-width=wide] body:not(.workspace-shell) main:not(#layout){max-width:100rem}
+:root[data-wj-reading-width=wide] body.document-focus #mainView{max-width:1800px}
+:root[data-wj-density=compact] :is(.reading-pane,.panel,.pane) :is(button,input,select){padding-block:.23em}
+:root[data-wj-density=compact] :is(.reading-result,.file-row,.resume-item){padding-block:.35rem}
+:root[data-wj-reduce-motion=true] *, :root[data-wj-reduce-motion=true] *::before, :root[data-wj-reduce-motion=true] *::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+#wjUiPrefs{box-sizing:border-box;width:min(32rem,94vw);max-height:90vh;overflow:auto;color:CanvasText;background:Canvas;border:1px solid currentColor;border-radius:12px;padding:1rem}
+#wjUiPrefs form{display:grid;gap:.7rem}
+#wjUiPrefs label{display:flex;gap:.5rem;align-items:center;justify-content:space-between}
+#wjUiPrefs select{width:auto;max-width:65%}
+#wjUiPrefs input[type=checkbox]{width:auto}
+#wjUiPrefs .wj-prefs-actions{display:flex;gap:.5rem;flex-wrap:wrap}
+#wjUiPrefs::backdrop{background:rgba(0,0,0,.35)}
+
+/* CSS content zoom only; native window opacity and geometry are separate. */
+:root[data-wj-zoom="80"] body{zoom:.8}
+:root[data-wj-zoom="90"] body{zoom:.9}
+:root[data-wj-zoom="110"] body{zoom:1.1}
+:root[data-wj-zoom="125"] body{zoom:1.25}
+:root{--wj-surface:100%;--wj-panel:#fff;--wj-back:#f2f5f5;--wj-line:#d1dcdf;--wj-text:#20312f;--wj-secondary:#506368}
+:root[data-wj-surface-opacity="85"]{--wj-surface:85%}
+:root[data-wj-surface-opacity="90"]{--wj-surface:90%}
+:root[data-wj-surface-opacity="95"]{--wj-surface:95%}
+:root[data-wj-theme=dark]{color-scheme:dark;--ink:#e5ece9;--muted:#adbdb8;--accent:#75b9a6;--bg:#151f22;--line:#3d5054;--paper:#202d30;--soft:#283c3b;--wj-panel:#202d30;--wj-back:#151f22;--wj-line:#3d5054;--wj-text:#e5ece9;--wj-secondary:#adbdb8;color:var(--wj-text);background:var(--wj-back)}
+:root[data-wj-theme=dark] body{color:var(--wj-text);background:var(--wj-back)}
+:root[data-wj-theme=dark] :is(aside,header,nav,.pane,.panel,.card,.desk-card,.desk-project,.module-card,.domain-card,.reading-meta,.reading-section,.doc,.day,.file-row,dialog){color:var(--wj-text);background:var(--wj-panel);border-color:var(--wj-line)}
+:root[data-wj-theme=dark] :is(button,input,select,textarea){background:#293b3d;color:var(--wj-text);border-color:var(--wj-line)}
+:root[data-wj-theme=dark] :is(button.primary,button[aria-current=page],button[aria-pressed=true],nav button.active){background:#31695e;color:#fff}
+:root[data-wj-theme=dark] :is(a,nav a,summary){color:#9cd5c4}
+:root[data-wj-theme=dark] :is(.fine,.sub,.muted,.nav-label,#bread,#status,.desk-kicker){color:var(--wj-secondary)}
+:root[data-wj-theme=dark] :is(.quote,mark){color:#f3e5ba;background:#4a4029}
+:root[data-wj-theme=dark] :is(th,td,fieldset){border-color:var(--wj-line)}
+:root:not([data-wj-surface-opacity="100"]) :is(.pane,.panel,.desk-card,.reading-section,.reading-meta){background:color-mix(in srgb,var(--wj-panel) var(--wj-surface),var(--wj-back))}
+
+/* Fine-grained screen overrides. Keep print styles and authored data unchanged. */
+@media screen{
+  :root[data-wj-zoom] body{zoom:var(--wj-zoom,1)}
+  :root[data-wj-custom-font-px=true]{font-size:var(--wj-custom-font)}
+  :root[data-wj-custom-line-height-pct=true] :is(.content,.reading-text,.doc,textarea){line-height:var(--wj-custom-line)}
+  :root[data-wj-custom-reading-width-px=true] :is(.reading-pane,.document-focus #detail,.doc){max-width:var(--wj-custom-width);margin-inline:auto}
+  :root[data-wj-custom-reading-width-px=true] body.document-focus #mainView{max-width:var(--wj-custom-width)}
+  :root[data-wj-custom-control-padding=true] :is(.reading-pane,.panel,.pane,.workspace-shell #mainView) :is(button,input:not([type=checkbox]):not([type=radio]):not([type=range]),select){padding-block:calc(.4em * var(--wj-control-pad,1))}
+  #wjUiPrefs{width:min(42rem,94vw)}
+  #wjUiPrefs .wj-range-row{display:grid;gap:.2rem}
+  #wjUiPrefs .wj-range-row label{flex-wrap:wrap}
+  #wjUiPrefs input[type=range]{flex:1;min-width:7rem;width:auto}
+  #wjUiPrefs input[type=number]{width:5.5rem}
+}
+
+/* Shared dock layout, constrained by available CSS pixels (including zoom). */
+.wj-shell-panels{min-width:0}
+.wj-shell-panels{--wj-left:238px;--wj-right:240px}
+.wj-shell-panels[data-wj-layout=ready]{display:grid;grid-template-columns:var(--wj-left) auto minmax(0,1fr) auto var(--wj-right);align-items:start}
+.wj-shell-panels[data-wj-layout=ready] [data-wj-panel=left]{grid-column:1}
+.wj-shell-panels[data-wj-layout=ready] [data-wj-split=left]{grid-column:2}
+.wj-shell-panels[data-wj-layout=ready] [data-wj-center]{grid-column:3}
+.wj-shell-panels[data-wj-layout=ready] [data-wj-split=right]{grid-column:4}
+.wj-shell-panels[data-wj-layout=ready] [data-wj-panel=right]{grid-column:5}
+.wj-shell-panels[data-wj-layout=ready] [data-wj-center]{max-width:none;width:100%;min-width:0;margin:0;box-sizing:border-box}
+.wj-shell-panels[data-wj-layout=ready] [data-wj-panel]{display:block;position:static;inset:auto;width:100%;min-width:0;max-height:none;box-sizing:border-box;overflow-wrap:anywhere}
+.wj-shell-panels[data-wj-layout=ready] [data-wj-panel=right]{background:var(--wj-bg,#edf4f2);color:var(--wj-ink,#183c4a);padding:.75rem}
+.wj-shell-panels[data-wj-layout=ready] [data-wj-panel=right] button{display:block;margin:.4rem 0}
+.wj-shell-panels[data-wj-layout=ready] [data-wj-split]{align-self:stretch;width:10px;min-height:4rem;cursor:col-resize;touch-action:none;border-inline:1px solid var(--wj-line,#d1dcdf);box-sizing:border-box}
+.wj-shell-panels[data-wj-layout=ready] [hidden]{display:none!important}
+.wj-shell-panels[data-wj-layout=ready][data-wj-narrow=true]{display:block}
+.wj-shell-panels[data-wj-narrow=true] [data-wj-panel]{max-height:36vh;overflow:auto}
+.wj-shell-panels [data-wj-split]:focus-visible{outline:2px solid var(--wj-accent,#276a83);outline-offset:-2px}
+.wj-shell-tools{display:flex;flex-wrap:wrap;gap:.35rem}
+.workspace-top[data-wj-panel-tools]{height:auto;min-height:64px;flex-wrap:wrap}
+.wj-desk-panels[data-wj-layout=ready] #toggleNav{display:inline-flex}
+.wj-research-panels [data-wj-panel=left]{padding:.7rem}
+.wj-research-panels [data-wj-panel=left] button{margin:.22rem}
+.wj-settings-directory{width:min(48rem,94vw);max-height:88vh;padding:clamp(12px,3vw,30px);box-sizing:border-box;background:var(--wj-panel,#fff);color:var(--wj-ink,#182b35);overflow:auto}
+.wj-settings-directory section{border-top:1px solid var(--wj-line,#d1dcdf);padding:.65rem 0}
+.wj-settings-directory input{width:min(24rem,100%);margin:.4rem .6rem .4rem 0}
+
+.wj-desk-panels #workspaceNav{background:var(--wj-bg,#fbfcfa);padding:clamp(8px,1.4vw,18px)}
+.wj-shell-panels[data-wj-layout=ready] nav[data-wj-panel=left] button{max-width:100%;white-space:normal}
+header[data-wj-panel-tools]{flex-wrap:wrap;gap:.65rem 1rem}
+.wj-settings-directory a{display:inline-block;padding:.25rem 0}
+
+/* At high display zoom the workspace narrows before the device media query. */
+.wj-shell-panels[data-wj-narrow=true] .workspace-top{padding-inline:clamp(.5rem, 3vw, 1rem)}
+.wj-shell-panels[data-wj-narrow=true] .header-actions{min-width:0;flex-wrap:wrap;gap:.35rem}
+.wj-shell-panels[data-wj-narrow=true] .header-actions > button{max-width:100%;white-space:normal}
+.wj-shell-panels[data-wj-narrow=true] .top-start{min-width:0;max-width:100%;overflow-wrap:anywhere}
+.wj-layout-state{font-size:.8em;color:var(--wj-secondary,#506368);align-self:center;overflow-wrap:anywhere}

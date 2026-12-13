@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Wang · 科研工作区</title><link rel="stylesheet" href="/style.css"><script defer src="/app.js"></script><link rel="stylesheet" href="/context-assistant.css"><script src="/context-assistant.js" defer></script><link rel="stylesheet" href="/ui-preferences.css"><script src="/ui-preferences.js" defer></script></head>
+<body class="workspace-shell">
+<a class="skip-to" href="#mainView">跳转到正文</a>
+<div id="wjPanels" class="wj-shell-panels wj-desk-panels"><aside id="workspaceNav" data-wj-panel="left">
+  <div class="brand"><span class="logo" aria-hidden="true">W</span><div><strong>科研工作区</strong><small>WANG RESEARCH WORKSPACE</small></div></div>
+  <nav aria-label="工作区模块">
+    <button data-view="home"><span class="nav-sign" aria-hidden="true">◈</span>工作台</button>
+    <div class="nav-label">科研执行</div>
+    <a href="/legacy#researchplan"><span class="nav-sign" aria-hidden="true">▤</span>项目与甘特图</a>
+    <a href="/legacy#eln"><span class="nav-sign" aria-hidden="true">▥</span>实验记录</a>
+    <a href="/legacy#soplib"><span class="nav-sign" aria-hidden="true">☷</span>SOP 方法库</a>
+    <a href="/legacy#labcalendar"><span class="nav-sign" aria-hidden="true">□</span>实验日历</a>
+    <div class="nav-label">资料与积累</div>
+    <button data-view="knowledge"><span class="nav-sign" aria-hidden="true">◇</span>专业知识</button>
+    <button data-view="literature"><span class="nav-sign" aria-hidden="true">▱</span>文献与解读</button>
+    <button data-view="media"><span class="nav-sign" aria-hidden="true">▧</span>图示与资料</button>
+    <button data-view="scripts"><span class="nav-sign" aria-hidden="true">⌘</span>脚本与输入模板</button>
+    <button data-view="archive"><span class="nav-sign" aria-hidden="true">≡</span>原始经验档案</button>
+    <div class="nav-label">工具与数据</div>
+    <a href="/legacy#computekb"><span class="nav-sign" aria-hidden="true">±</span>科研计算</a>
+    <button data-view="assistant"><span class="nav-sign" aria-hidden="true">↗</span>智能检索与助手</button>
+    <button data-view="settings"><span class="nav-sign" aria-hidden="true">⚙</span>存储与备份</button>
+  </nav>
+  <details class="shell-extra"><summary>导入与分享</summary><button data-view="files">管理 / 导入原件</button><button data-view="share">分享知识 HTML</button><a href="/legacy#share">分享实验与计划 HTML</a></details>
+  <div class="sidebar-bottom"><i></i> 本地工作区 · SQLite</div>
+</aside><div data-wj-split="left"></div>
+<main data-wj-center><header class="workspace-top" data-wj-panel-tools><div class="top-start"><button id="toggleNav" class="nav-toggle" type="button" aria-controls="workspaceNav" aria-expanded="false">菜单</button><div id="bread">科研工作区 / 工作台</div></div><div class="header-actions"><span id="localstate">正在连接本地数据库</span><button data-view="assistant" type="button">智能助手</button><button data-context-ai type="button">上下文 AI</button><button id="reviewImport" type="button">导入精读报告</button><button id="wjDrafts" type="button">恢复草稿</button><button id="newNote" class="primary">＋ 新建知识</button></div></header><section id="mainView" tabindex="-1" aria-live="polite"></section></main><div data-wj-split="right"></div><aside id="wjDeskTools" data-wj-panel="right" aria-label="工作台工具"><h2>工作台工具</h2><button data-context-ai type="button">上下文 AI</button><button data-view="files" type="button">管理原件</button><button type="button" data-wj-settings="connections">连接与授权</button><button type="button" data-wj-settings="storage">备份与恢复</button><p class="muted">Einstein 未连接 · 本地工作区可独立使用</p></aside></div>
+<dialog id="modal"><div class="modal-head"><h2 id="modalTitle"></h2><button data-context-ai type="button">AI 辅助</button><button id="closeModal">关闭</button></div><div id="modalBody"></div></dialog><div id="toast" role="status"></div></body></html>

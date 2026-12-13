@@ -1,0 +1,28 @@
+name: Knowledge transaction synthetic tests
+on:
+  pull_request:
+    branches: ['wj/**', main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  knowledge:
+    # The original archive remains private; use only standard public runners.
+    if: ${{ !github.event.repository.private }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.11.9'
+      - name: Reject unexpected tracked data files and links
+        run: python -m tooling.public_source_guard
+      - name: Isolated synthetic knowledge tests
+        run: python -m unittest discover -s tests -p "test_knowledge*.py" -v

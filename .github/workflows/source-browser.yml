@@ -1,0 +1,108 @@
+name: Synthetic source and browser integration
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: ['wj/**', main]
+permissions:
+  contents: read
+jobs:
+  synthetic-browser:
+    # The original archive remains private; use only standard public runners.
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Check out adapted previous app as a synthetic upgrade fixture
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: 50bc9427ae0f78c371d4607f4ef30b0282a32cc9
+          path: wj-previous-code
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.11.9'
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: '24.22.3'
+          package-manager-cache: false
+      - name: Reject unexpected tracked data files and links
+        run: python -B -m tooling.public_source_guard
+      - name: Install source and browser dependencies
+        id: install
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/wj-logs"
+          exec > >(tee "$RUNNER_TEMP/wj-logs/install.log") 2>&1
+          python -m pip install --disable-pip-version-check pypdf==6.21.4 pypdfium2==5.8.0 Pillow==13.0.0 playwright==1.62.0 reportlab==4.4.9 python-docx==1.2.0
+          export NODE_PATH="$RUNNER_TEMP/wj-browser/node_modules"
+          npm install --prefix "$RUNNER_TEMP/wj-browser" --no-audit --no-fund --ignore-scripts playwright@1.62.1
+          "$NODE_PATH/.bin/playwright" install --with-deps --no-shell chromium
+          sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng fonts-dejavu-core
+          browser=$(node -p 'require("playwright").chromium.executablePath()')
+          "$browser" --version
+          echo "NODE_PATH=$NODE_PATH" >> "$GITHUB_ENV"
+          echo "WJ_TEST_CHROMIUM=$browser" >> "$GITHUB_ENV"
+          echo "CHROMIUM_PATH=$browser" >> "$GITHUB_ENV"
+      - name: Synthetic source tests including Chromium export and attachment host
+        shell: bash
+        env:
+          WJ_PREVIOUS_DIR: ${{ github.workspace }}/wj-previous-code
+        run: python -m unittest discover -s tests -v 2>&1 | tee "$RUNNER_TEMP/wj-logs/python.log"
+      - name: Application self-test
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        shell: bash
+        run: python app.py --self-test 2>&1 | tee "$RUNNER_TEMP/wj-logs/self-test.log"
+      - name: Node unit tests
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        shell: bash
+        run: node --test tests/test_*.mjs 2>&1 | tee "$RUNNER_TEMP/wj-logs/node.log"
+      - name: Chromium synthetic UI and restore scenarios
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        shell: bash
+        run: python tooling/browser_regression.py 2>&1 | tee "$RUNNER_TEMP/wj-logs/chromium.log"
+      - name: Measure synthetic startup and offline large-file round trip
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        shell: bash
+        run: |
+          python tooling/startup_regression.py 2>&1 | tee "$RUNNER_TEMP/wj-logs/startup.log"
+          python -u tooling/storage_regression.py StorageRegression 2>&1 | tee "$RUNNER_TEMP/wj-logs/storage.log"
+      - name: Check staged original cleanup on SQLite busy timeout
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        shell: bash
+        run: python -u tooling/storage_regression.py 2>&1 | tee "$RUNNER_TEMP/wj-logs/lock.log"
+      - name: Standalone check - tooling
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        shell: bash
+        run: python -m unittest discover -s tooling -v 2>&1 | tee "$RUNNER_TEMP/wj-logs/tooling.log"
+      - name: Standalone check - integrated
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        shell: bash
+        run: node tests/wj_ui_integration_browser.cjs 2>&1 | tee "$RUNNER_TEMP/wj-logs/integrated.log"
+      - name: Standalone check - fallback
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        shell: bash
+        run: node tests/wj_ui_integration_browser.cjs --without-attachment 2>&1 | tee "$RUNNER_TEMP/wj-logs/fallback.log"
+      - name: Standalone check - crash
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        shell: bash
+        run: python tests/standalone_crash.py -v 2>&1 | tee "$RUNNER_TEMP/wj-logs/crash.log"
+      - name: Standalone check - offline
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        shell: bash
+        run: python tests/standalone_offline.py 2>&1 | tee "$RUNNER_TEMP/wj-logs/offline.log"
+      - name: Standalone check - soak
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        shell: bash
+        run: python -u tests/standalone_soak.py 2>&1 | tee "$RUNNER_TEMP/wj-logs/soak.log"
+      - name: Preserve regression diagnostics even after failure
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: WJ-source-browser-diagnostics
+          path: ${{ runner.temp }}/wj-logs/*.log
+          if-no-files-found: warn
+          retention-days: 14

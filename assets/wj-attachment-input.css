@@ -1,0 +1,34 @@
+.wj-attachment-input {
+  padding: 1rem;
+  border: 1px dashed currentColor;
+  border-radius: .75rem;
+  overflow-wrap: anywhere;
+}
+.wj-attachment-input button {
+  font: inherit;
+  cursor: pointer;
+  min-height: 2.5rem;
+  padding: .35rem .75rem;
+}
+.wj-attachment-input button:focus-visible {
+  outline: 3px solid currentColor;
+  outline-offset: 2px;
+}
+.wj-attachment-input [role=status] { margin-inline-start: .75rem; }
+.wj-attachment-input p { margin: .6rem 0 0; }
+.wj-attachment-input [role=alert]:not(:empty) {
+  margin-top: .6rem;
+  border-inline-start: .25rem solid #cf661d;
+  padding-inline-start: .5rem;
+}
+.wj-attachment-input ul { list-style: none; margin: 0; padding: 0; }
+.wj-attachment-input li {
+  display: grid;
+  grid-template-columns: 3rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .6rem;
+  margin-top: .75rem;
+}
+.wj-attachment-input img { width: 3rem; height: 3rem; object-fit: contain; }
+.wj-attachment-input li small { display: block; line-height: 1.5; }
+.wj-attachment-input li > span { text-align: center; }

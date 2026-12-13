@@ -1,0 +1,230 @@
+const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
+const assert=require('node:assert/strict'),fs=require('node:fs/promises'),os=require('node:os'),path=require('node:path');
+const {spawn,execFileSync}=require('node:child_process');
+const {createHash}=require('node:crypto');
+const digest=b=>createHash('sha256').update(b).digest('hex');
+(async()=>{
+  const root=await fs.mkdtemp(path.join(os.tmpdir(),'wj6-ui-'));let browser,p;
+  const fixture='INTEGRATED_METHOD_SELECTED_6008\n\nThis is a synthetic method, not an experiment.';
+  const workspace=path.join(root,'workspace');
+  let origin;
+  async function boot(where) {
+    p=spawn(process.env.PYTHON||'python',['app.py','--no-browser','--data-dir',where],{
+      cwd:path.resolve(__dirname,'..'),env:{...process.env,LOCALAPPDATA:path.join(root,'config')}
+    });
+    const launch=await new Promise((resolve,reject)=>{
+      let buf='';const timer=setTimeout(()=>reject(Error('app startup timeout')),15000);
+      p.stdout.on('data',chunk=>{buf+=chunk;const m=buf.match(/http:\/\/127\.0\.0\.1:\d+\/_launch\/[\w-]+/);if(m){clearTimeout(timer);resolve(m[0]);}});
+      p.once('exit',code=>{clearTimeout(timer);reject(Error('app exited '+code));});p.stderr.pipe(process.stderr);
+    });
+    origin=new URL(launch).origin;
+    return launch;
+  }
+  async function stop(){
+    if(p&&p.exitCode===null&&p.signalCode===null){const stopped=new Promise(res=>p.once('exit',res));p.kill();await stopped;}
+  }
+  try{
+    const launch=await boot(workspace);
+    browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH});
+    const page=await browser.newPage({viewport:{width:1300,height:1000}});
+    page.setDefaultTimeout(10000);
+    const errors=[],external=[];page.on('pageerror',e=>errors.push(String(e)));
+    await page.route('**/*',r=>r.request().url().startsWith(origin+'/')?r.continue():(external.push(r.request().url()),r.abort()));
+    await page.goto(launch);
+    const api=(url,body)=>page.evaluate(async([url,body])=>{
+      const r=await fetch(url,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{});
+      if(!r.ok)throw Error(await r.text());
+      return r.json();
+    },[url,body]);
+    const state=()=>api('/api/recovery'), rev=async()=>(await state()).rev;
+    const save=async(kind,values,id='')=>(await api('/api/recovery',{action:'save',rev:await rev(),id,kind,values})).tables[kind].at(-1).id;
+    const unauth=await fetch(origin+'/api/sop-calc',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:'{}'});
+    assert.equal(unauth.status,403);
+    const project=await save('projects',{name:'合成配液项目'});
+    await save('projects',{name:'另一合成项目'});
+    await page.reload();
+    await page.getByLabel('项目视图').selectOption(project);
+    await page.getByRole('button',{name:'打开文献区',exact:true}).click();
+    await page.getByText(/项目：合成配液项目/).waitFor();
+    const pdf=path.join(root,'Synthetic integrated source.pdf');
+    execFileSync(process.env.PYTHON||'python',[path.join(__dirname,'lit_fixture.py'),pdf]);
+    await page.getByText('添加本地 PDF',{exact:true}).click();
+    await page.getByLabel('从电脑选择 PDF').setInputFiles(pdf);
+    await page.getByLabel('题名（可留空）').fill('INTEGRATED_PDF_SOURCE');
+    assert.equal(await page.getByLabel('关联项目（可选）').inputValue(),project);
+    await page.getByRole('button',{name:'导入并打开'}).click();
+    await page.getByRole('heading',{name:'INTEGRATED_PDF_SOURCE',exact:true}).waitFor();
+    const quote='active site and a negative control';
+    await page.locator('#pageText').evaluate((pre,phrase)=>{
+       const t=pre.firstChild,n=t.textContent.indexOf(phrase);
+       if(n<0)throw Error('synthetic selection missing');
+       const r=document.createRange();r.setStart(t,n);r.setEnd(t,n+phrase.length);
+       window.getSelection().removeAllRanges();window.getSelection().addRange(r);
+       pre.dispatchEvent(new MouseEvent('mouseup',{bubbles:true}));
+    },quote);
+    await page.getByLabel('选区批注（可留空）').fill('INTEGRATED_PDF_MARK_PRIVATE_9817');
+    await page.getByRole('button',{name:'保存高亮和批注'}).click();
+    await page.locator('#pageText mark').getByText(quote,{exact:true}).waitFor();
+    const article=new URL(page.url()).searchParams.get('id');
+    const mark=(await api('/api/lit/article?id='+encodeURIComponent(article))).marks[0].id;
+    await page.getByRole('link',{name:'← 返回项目工作台'}).click();
+    await page.getByRole('link',{name:/INTEGRATED_PDF_SOURCE/}).waitFor();
+    assert.equal(await page.getByLabel('项目视图').inputValue(),project);
+    const resultBytes=Buffer.from('INTEGRATED_RAW_RESULT_PRIVATE_1708');
+    const upload=await page.request.post(origin+'/api/upload?name=INTEGRATED_RESULT.txt',
+      {headers:{Origin:origin,'Content-Type':'application/octet-stream'},data:resultBytes});
+    assert(upload.ok(),await upload.text());
+    const file=await upload.json();
+    await api('/api/project-links',{kind:'asset',id:file.id,project_id:project,action:'attach'});
+    const sop=await save('methodEdits',{title:'合成配液 SOP',version:'1.0',text:fixture});
+    await save('methodEdits',{title:'合成配液 SOP',version:'2.0',text:'后来新增的实验概述'},sop);
+    const button=name=>page.getByRole('button',{name,exact:true});
+    const label=name=>page.locator('#workspace').getByLabel(name,{exact:true});
+    const text=name=>page.getByText(name,{exact:true});
+    await page.getByRole('link',{name:/打开实验记录/}).click();
+    await button('SOP').click();
+    await button('合成配液 SOP').click();
+    await text('计算器与历史版本').click();
+    await label('SOP 版本').selectOption({label:'合成配液 SOP · 1.0 · 历史序号 1'});
+    await label('确认此版本使用已登记的理想稀释 1.0.0').check();
+    await button('绑定选定版本').click();
+    await text('已保存该 SOP 版本的公式绑定').waitFor();
+    await button('实验记录').click();
+    await text('从指定 SOP 历史版本创建实验').click();
+    await label('选择标准 SOP').selectOption({label:'合成配液 SOP'});
+    await label('锁定 SOP 版本').selectOption({label:'合成配液 SOP · 1.0 · 历史序号 1'});
+    await label('活动项目').selectOption(project);
+    await label('实验标题').fill('合成实验');
+    await label('实验日期').fill('2026-12-11');
+    await label('确认复制完整 SOP 正文与配置，标准 SOP 保持原样').check();
+    await button('创建带计算器的实验').click();
+    const open=()=>text('已绑定的实验内计算器').click();
+    await open();
+    assert.equal(await label('储液浓度').inputValue(),'');
+    for(const [name,val,unit] of [['储液浓度','1.0','mol/L'],['目标浓度','100','mmol/L'],['目标终体积','50000','µL']]){
+      await label(name).fill(val);await label(name+'单位').selectOption(unit);
+    }
+    const preview=()=>button('试算并预览回填').click();
+    const commit=async()=>{
+      await button('确认应用预览').click();await page.getByRole('status').getByText(/已更新实际方法/).waitFor();
+    };
+    await preview();await text('回填位置：实际方法 / 配液计算').waitFor();
+    assert.equal((await state()).tables.records[0].method,fixture);
+    await label('修订理由').fill('私有合成审计 48219');await commit();
+    const row=(await state()).tables.records[0];
+    assert.equal(row.project,project);
+    const refs='/api/experiment-refs';
+    const attempt=(data,headers={Origin:origin})=>page.request.post(origin+refs,{data,headers});
+    assert.equal((await attempt({record_id:row.id,kind:'mark',article_id:article,mark_id:mark,confirm:false})).status(),400);
+    assert.equal((await attempt({record_id:row.id,kind:'mark',article_id:article,mark_id:'outside',confirm:true})).status(),400);
+    assert.equal((await attempt({record_id:row.id,kind:'mark',article_id:article,mark_id:mark,confirm:true},{Origin:'http://example.invalid'})).status(),403);
+    await text('文献证据与结果原件').click();
+    await label('证据文献').selectOption(article);
+    await label('文献批注与选区').selectOption(mark);
+    page.once('dialog',d=>d.accept());await button('固定文献证据').click();
+    await page.getByRole('link',{name:'INTEGRATED_PDF_SOURCE',exact:true}).waitFor();
+    await label('项目结果原件').selectOption(file.id);
+    page.once('dialog',d=>d.accept());await button('固定结果原件').click();
+    await page.getByRole('link',{name:'INTEGRATED_RESULT.txt',exact:true}).waitFor();
+    const eRoute='/api/experiment-refs?record_id='+encodeURIComponent(row.id);
+    const evidence=(await api(eRoute)).evidence;
+    assert.equal(evidence.length,2);
+    const duplicate=await attempt({record_id:row.id,kind:'mark',article_id:article,mark_id:mark,confirm:true});
+    assert(duplicate.ok(),await duplicate.text());
+    assert.equal((await duplicate.json()).changed,false);
+    assert.equal(evidence[0].project_id,project);
+    assert.equal(evidence[0].file_sha,digest(await fs.readFile(pdf)));
+    assert.equal(evidence[0].page,1);assert.equal(evidence[0].quote,quote);
+    assert.equal(evidence[0].mark_id,mark);assert.equal(evidence[1].file_sha,digest(resultBytes));
+    const s1=(await state()).tables.samples.length;
+    await save('samples',{name:'合成父样品',code:'SYNTH-ROOT-1',date:'2026-12-11',project,record:row.id});
+    const parent=(await state()).tables.samples[s1].id;
+    await save('samples',{name:'合成子样品',code:'SYNTH-CHILD-1',date:'2026-12-11',project,record:row.id,parent});
+    await page.goto(origin+'/legacy?entry='+encodeURIComponent(row.id)+'#eln');
+    await page.getByRole('heading',{name:'合成实验',exact:true}).waitFor();
+    assert.match(row.method,/储液体积：5 mL/);
+    const exp=await api('/api/recovery',{action:'export_preview',rev:await rev(),selection:[{kind:'records',id:row.id,fields:['method']}]});
+    assert.match(exp.html,/储液体积：5 mL/);assert.doesNotMatch(exp.html,/48219|formula_version/);
+    await button('编辑').click();
+    await label('方法').fill(row.method.replace('储液体积：5','储液体积：人工值'));
+    await button('保存').click();
+    await open();await label('目标终体积').fill('25000');await preview();await label('修订理由').fill('显式重算');
+    await button('确认应用预览').click();
+    await page.getByRole('status').getByText(/请填写理由并单独确认人工改动/).waitFor();
+    await label('人工改动冲突：已核查前后差异，确认覆盖该计算段').check();await commit();
+    await page.goto(origin+'/legacy?entry='+encodeURIComponent(row.id)+'#eln');
+    await open();await button('预览撤销末次应用').click();
+    await label('撤销理由').fill('撤销合成重算');await button('确认撤销').click();
+    await page.getByRole('status').getByText(/已撤销/).waitFor();
+    assert.match((await state()).tables.records[0].method,/人工值/);
+    await text('选择字段导出 / 打印').click();
+    const panel=page.locator('.record-output');
+    await panel.getByRole('checkbox',{name:'方法',exact:true}).check();
+    await panel.getByRole('button',{name:'预览所选字段',exact:true}).click();
+    await panel.getByText(/INTEGRATED_METHOD_SELECTED_6008/).waitFor();
+    const verify=t=>{
+      assert(t.includes('INTEGRATED_METHOD_SELECTED_6008'),t);
+      for(const key of ['INTEGRATED_PDF_MARK_PRIVATE_9817','INTEGRATED_RAW_RESULT_PRIVATE_1708','48219','formula_version',row.id,mark,quote])
+        assert(!t.includes(key),key);
+    };
+    page.once('dialog',d=>d.accept());
+    const dataOut=page.waitForEvent('download');
+    await panel.getByRole('button',{name:'保存 TXT',exact:true}).click();
+    verify(await fs.readFile(await (await dataOut).path(),'utf8'));
+    await page.evaluate(()=>window.print=()=>document.body.setAttribute('data-integrated-print','yes'));
+    page.once('dialog',d=>d.accept());
+    await panel.getByRole('button',{name:'打印 / 另存 PDF',exact:true}).click();
+    await page.locator('body[data-integrated-print=yes]').waitFor();
+    await page.emulateMedia({media:'print'});
+    assert.equal(await page.locator('#workspace').isVisible(),false);
+    verify(await page.locator('#dailyPrintSheet').innerText());
+    const exported=path.join(root,'integrated-print.pdf');
+    await page.pdf({path:exported,displayHeaderFooter:false});
+    const printed=execFileSync(process.env.PYTHON||'python',['-c','import sys; from pypdf import PdfReader; print("\\n".join(p.extract_text() or "" for p in PdfReader(sys.argv[1]).pages))',exported],
+      {encoding:'utf8',env:{...process.env,PYTHONIOENCODING:'utf8'}});
+    verify(printed);
+    await page.evaluate(()=>window.dispatchEvent(new Event('afterprint')));
+    await page.emulateMedia({media:'screen'});
+    // Renaming or removing a display relationship does not retroactively alter the source snapshot.
+    await api('/api/project-links',{kind:'article',id:article,project_id:project,action:'detach'});
+    await save('projects',{name:'重命名合成项目'},project);
+    assert.deepEqual((await api(eRoute)).evidence,evidence);
+    await button('备份与迁移').click();
+    const zip=await page.evaluate(async()=>[...new Uint8Array(await(await fetch('/api/backup')).arrayBuffer())]);
+    await label('选择完整工作区 ZIP').setInputFiles({name:'integrated.zip',mimeType:'application/zip',buffer:Buffer.from(zip)});
+    page.once('dialog',d=>d.accept());
+    await button('校验并恢复到新目录').click();
+    await page.getByText(/当前工作区未改动；重开程序/).waitFor();
+    assert.equal((await api('/api/info')).dir,workspace);
+    const current=(await state()).tables.records[0];
+    const s=await api('/api/sop-calc',{action:'status',id:row.id,rev:await rev()});
+    assert.equal(s.events.length,3);
+    const expectedSamples=(await state()).tables.samples;
+    const [fresh]=(await fs.readdir(root)).filter(n=>n.startsWith('WJ_restored_'));
+    const restored=path.join(root,fresh);
+    await stop();
+    await page.goto(await boot(restored));
+    await page.getByLabel('项目视图').selectOption(project);
+    await page.getByRole('link',{name:/合成实验/}).click();
+    await page.getByRole('heading',{name:'合成实验',exact:true}).waitFor();
+    assert.equal((await api('/api/info')).dir,restored);
+    const actual=(await state()).tables;
+    assert.deepEqual(actual.records[0],current);
+    assert.deepEqual(actual.samples,expectedSamples);
+    assert.equal(actual.samples.at(-1).parent,parent);
+    assert.deepEqual((await api(eRoute)).evidence,evidence);
+    const ss=await api('/api/sop-calc',{action:'status',id:row.id,rev:await rev()});
+    assert.deepEqual(ss.events,s.events);
+    assert.equal(ss.snapshot.source.text,fixture);
+    const original=await page.request.get(origin+'/api/lit/original?id='+encodeURIComponent(article));
+    assert(original.ok());assert.equal(digest(await original.body()),evidence[0].file_sha);
+    const recovered=await page.request.get(origin+'/api/file/'+encodeURIComponent(file.id)+'?download=1');
+    assert(recovered.ok());assert.equal(digest(await recovered.body()),evidence[1].file_sha);
+    assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
+    console.log('Integrated P0 Chromium: project→PDF highlight with pinned page+hash→historical SOP→calculation preview/apply/conflict/undo→TXT and parsed printed PDF exclude audit→fresh UI restore/reopen→record, SOP, calculation, sources, sample lineage, original bytes intact. No external requests.');
+  }finally{
+    if(browser)await browser.close();
+    await stop();
+    await fs.rm(root,{recursive:true,force:true});
+  }
+})().catch(e=>{console.error(e);process.exitCode=1});
