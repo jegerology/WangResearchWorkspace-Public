@@ -69,6 +69,7 @@ Assert-TrackedSource
 # from a directory scan. Record diagnostics; do not publish an unreviewed binary.
 Copy-Item -LiteralPath "选择工作目录.bat" -Destination dist/Wang/
 Copy-Item -LiteralPath README.md -Destination dist/Wang/
+Copy-Item -LiteralPath THIRD_PARTY_NOTICES.txt -Destination dist/Wang/
 $zip = Join-Path $PSScriptRoot "dist/Wang_V13_alpha_Windows_candidate.zip"
 Invoke-Checked "collect table validation" {
     python -m tooling.collect_inventory build/Wang/COLLECT-00.toc dist/Wang dist/collect-inventory.json

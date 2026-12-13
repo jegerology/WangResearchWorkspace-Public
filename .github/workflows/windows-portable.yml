@@ -99,3 +99,57 @@ jobs:
             dist/windows-desktop-smoke.json
           if-no-files-found: warn
           retention-days: 7
+      - name: Seal one personal evaluation copy for private review
+        if: github.event_name == 'pull_request' && github.event.number == 1 && github.event.pull_request.head.repo.id == 1494618907 && github.head_ref == 'rc1/portable-16' && github.run_attempt == 1
+        shell: pwsh
+        run: |
+          $cert = Join-Path $env:RUNNER_TEMP 'recipient.pem'
+          @'
+          -----BEGIN CERTIFICATE-----
+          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
+          -----END CERTIFICATE-----
+          '@ | Set-Content -Encoding ascii -LiteralPath $cert
+          $zip = 'dist/Wang_V13_alpha_Windows_candidate.zip'
+          $e = Get-Content -Raw dist/windows-desktop-smoke.json | ConvertFrom-Json
+          $digest = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($e.zip_sha256 -ne $digest -or $e.source_sha -ne (git rev-parse HEAD) -or $e.run_id -ne $env:GITHUB_RUN_ID -or !$e.loaded_bundled_python311 -or !$e.webview2_child_process) { throw 'Native binding missing' }
+          $sealed = Join-Path $env:RUNNER_TEMP 'trial.cms'
+          & 'C:\Program Files\Git\usr\bin\openssl.exe' cms -encrypt -binary -aes-256-gcm -in $zip -outform DER -out $sealed -recip $cert -keyopt rsa_padding_mode:oaep -keyopt rsa_oaep_md:sha256
+          if ($LASTEXITCODE -ne 0) { throw 'Sealing failed' }
+          (Get-FileHash $sealed -Algorithm SHA256).Hash
+          "SEALED_OK=1" >> $env:GITHUB_ENV
+      - name: Temporary ciphertext only
+        if: env.SEALED_OK == '1'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: trial-ciphertext
+          path: ${{ runner.temp }}/trial.cms
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1

@@ -8,7 +8,7 @@ import re
 import subprocess
 from pathlib import PurePosixPath
 
-ROOT_FILES = {".gitignore", "README.md", "CHANGELOG.md", "VERSION", "app.py",
+ROOT_FILES = {".gitignore", "README.md", "CHANGELOG.md", "THIRD_PARTY_NOTICES.txt", "VERSION", "app.py",
               "build_windows.ps1", "requirements-build.txt", "start.sh",
               "启动开发预览.bat", "选择工作目录.bat"}
 SOURCE_ROOTS = {
