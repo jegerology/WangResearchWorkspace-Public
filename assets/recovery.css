@@ -1,0 +1,47 @@
+:root{font:1rem/1.5 system-ui,"Microsoft YaHei",sans-serif;color:#182b35;background:#f2f5f5}
+body{margin:0}header{padding:1rem 4vw;background:#183c4a;color:white;display:flex;align-items:center;gap:2rem}header a{color:#e2f0ef}
+h1,h2,h3{line-height:1.25;margin:.5em 0}.pane{margin-block:1.3rem;background:white;border:1px solid #d1dcdf;padding:1.4rem;border-radius:.55rem}
+nav{padding:.85rem 4vw;background:#e3eaea;display:flex;flex-wrap:wrap;gap:.45rem}main{max-width:76rem;margin:auto;padding:0 4vw 2rem}
+button,input,select,textarea{font:inherit;color:inherit}button{border:1px solid #678997;background:#fff;padding:.4em .75em;border-radius:.25rem;cursor:pointer}
+button:not([disabled]):hover{background:#e9f4f3}button[aria-current="page"],button.primary{background:#214e5c;color:white}button:disabled{opacity:.45;cursor:default}
+.row{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(14rem,1fr));gap:.75rem}
+label{display:flex;flex-direction:column;gap:.2rem}label.inline{display:inline-flex;flex-direction:row;gap:.35rem;align-items:center;margin:.15rem .75rem .15rem 0}
+input,textarea,select{box-sizing:border-box;border:1px solid #9eb1b6;border-radius:.25rem;padding:.3rem .5rem;max-width:100%;background:#fff}
+textarea{width:100%;min-height:4.6rem;resize:vertical}table{width:100%;border-collapse:collapse}th,td{padding:.45rem;text-align:left;border-bottom:1px solid #d7e0e1}
+.scroll{overflow:auto}.fine{color:#506368}.error{color:#941e32;font-weight:bold}.output{white-space:pre-wrap;overflow-wrap:anywhere}
+summary{cursor:pointer}fieldset{border:1px solid #d1dcdf;margin:.55rem 0}svg{display:block;min-width:42rem;width:100%;max-width:95rem;height:auto}
+.axis{stroke:#92a7ab}.bar{fill:#507f88}.progress{fill:#244450}.plot{fill:none;stroke:#244450;stroke-width:2}.tick{font-size:12px;fill:#253e48}
+.calendar{display:grid;grid-template-columns:repeat(7,minmax(4.8rem,1fr));gap:.3rem}.day{min-height:3.9rem;background:#f4f7f7;border:1px solid #dce4e4;padding:.25rem;font-size:.85rem;overflow-wrap:anywhere}
+.summary-row{margin-block:.5rem}.summary-row strong{display:block}
+
+/* Focused ELN and SOP reading/editing. The left rail never takes content width. */
+.reading-pane{max-width:100%;min-width:0;overflow-wrap:anywhere}
+.reading-pane h2{font-size:clamp(1.5rem,3vw,2rem);margin-top:1rem}
+.reading-pane h3{margin-top:1rem;scroll-margin-top:1rem}
+.reading-pane .reading-search{margin:1rem 0}
+.reading-search input[type=search]{flex:1 1 18rem}
+.reading-result{display:flex;align-items:center;flex-wrap:wrap;gap:.5rem 1rem;border-bottom:1px solid #d7e0e1;padding:.45rem 0}
+.reading-result .reading-open{text-align:left;flex:1 1 15rem;border:0;background:transparent;font-weight:600}
+.reading-result .reading-open:hover{background:#e9f4f3}
+.reading-text{font-size:1.06rem;line-height:1.8;white-space:pre-wrap;overflow-wrap:anywhere;max-width:90ch}
+.reading-section,.reading-meta{padding:.65rem 0;border-bottom:1px solid #d7e0e1}
+.reading-pane summary{margin:.4rem 0;font-weight:600}
+.reading-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}
+.reading-fields label:has(textarea),.reading-fields label:first-child{grid-column:1/-1}
+.reading-fields textarea{min-height:10rem;line-height:1.65;padding:.75rem}
+.reading-fields textarea[required],.reading-editor:has(.reading-fields label:nth-child(3):last-child) textarea{min-height:24rem}
+.reading-save{position:sticky;bottom:0;background:white;border-top:1px solid #d1dcdf;padding:.6rem 0;margin-top:1rem}
+.reading-pane :focus-visible{outline:2px solid #286780;outline-offset:3px}
+@media(max-width:36rem){.reading-pane{padding:.85rem}.reading-fields,.reading-meta .grid{grid-template-columns:minmax(0,1fr)}header{flex-wrap:wrap;gap:.3rem}.reading-result .fine{padding-left:.75rem}}
+
+.draft-recovery,.draft-list:not(:empty),.restore-zip{border:1px solid #c5d5d4;background:#f4f9f7;padding:1rem;border-radius:.45rem;margin:.8rem 0}
+.draft-recovery button{margin:.25rem .4rem .25rem 0}.record-export-preview dt,#dailyPrintSheet dt{font-weight:700}
+.record-export-preview dd,#dailyPrintSheet dd{white-space:pre-wrap;overflow-wrap:anywhere;margin:.25rem 0 .8rem}
+#dailyPrintSheet{display:none}
+@media print{
+  body.daily-print > :not(#dailyPrintSheet){display:none!important}
+  body.daily-print{background:white;color:black}
+  body.daily-print #dailyPrintSheet{display:block;max-width:180mm;margin:auto;padding:9mm;font:11pt/1.55 system-ui,"Microsoft YaHei",sans-serif}
+  body.daily-print #dailyPrintSheet dt{break-after:avoid}
+  body.daily-print #dailyPrintSheet dd{orphans:3;widows:3}
+}
