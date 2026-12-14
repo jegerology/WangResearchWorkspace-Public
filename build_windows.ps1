@@ -48,8 +48,8 @@ function Assert-TrackedSource {
     if ($LASTEXITCODE -ne 0) { throw "Git index changed" }
 }
 Assert-TrackedSource
-Invoke-Checked "build" {
-    python -m PyInstaller --noconfirm --clean --noupx --onedir --windowed --name Wang `
+Invoke-Checked "generate pinned Windows spec" {
+    python -m PyInstaller.utils.cliutils.makespec --noupx --onedir --windowed --name Wang `
         --add-data "assets/app.js;assets" --add-data "assets/index.html;assets" --add-data "assets/style.css;assets" `
         --add-data "assets/recovery.html;assets" --add-data "assets/recovery.js;assets" --add-data "assets/recovery.css;assets" `
         --add-data "assets/literature.html;assets" --add-data "assets/literature.js;assets" --add-data "assets/literature.css;assets" `
@@ -58,14 +58,24 @@ Invoke-Checked "build" {
         --add-data "assets/wj-attachment-input.js;assets" --add-data "assets/wj-attachment-input.css;assets" `
         --collect-all webview --collect-all pypdf --collect-all pypdfium2 --collect-all pypdfium2_raw app.py
 }
+Invoke-Checked "set Windows system UCRT policy before COLLECT" {
+    python -m tooling.windows_system_crt Wang.spec
+}
+Invoke-Checked "build" {
+    python -m PyInstaller --noconfirm --clean Wang.spec
+}
 Assert-TrackedSource
 # Derive the expected members from the pinned PyInstaller COLLECT table, not
 # from a directory scan. Record diagnostics; do not publish an unreviewed binary.
 Copy-Item -LiteralPath "选择工作目录.bat" -Destination dist/Wang/
 Copy-Item -LiteralPath README.md -Destination dist/Wang/
+Copy-Item -LiteralPath THIRD_PARTY_NOTICES.txt -Destination dist/Wang/
 $zip = Join-Path $PSScriptRoot "dist/Wang_V13_alpha_Windows_candidate.zip"
 Invoke-Checked "collect table validation" {
     python -m tooling.collect_inventory build/Wang/COLLECT-00.toc dist/Wang dist/collect-inventory.json
+}
+Invoke-Checked "verify collected Windows runtime policy" {
+    python -m tooling.windows_system_crt --verify dist/collect-inventory.json
 }
 $collect = Get-Content -Raw -LiteralPath "dist/collect-inventory.json" | ConvertFrom-Json -AsHashtable
 $internalFiles = @($collect.internal_hashes.Keys)
@@ -111,9 +121,29 @@ try {
     Invoke-Checked "post-restore bytes" { python -m tooling.portable_package verify-extraction $wang $zip }
     Get-Content -LiteralPath ($zip + ".sha256")
     Copy-Item -LiteralPath $fixtureZip -Destination dist/windows-synthetic.zip
+    # Bind the desktop result to the exact extracted executable and archive.
+    $desktopExe = Join-Path $wang "Wang.exe"
+    $desktopReport = Join-Path $PSScriptRoot "dist/windows-desktop-smoke.json"
+    $zipBefore = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+    $exeBefore = (Get-FileHash -LiteralPath $desktopExe -Algorithm SHA256).Hash.ToLowerInvariant()
+    $frozenReport = Get-Content -Raw -LiteralPath 'dist/windows-frozen-smoke.json' | ConvertFrom-Json
+    if ($frozenReport.exe_sha256 -ne $exeBefore -or $frozenReport.result -ne 'frozen_headless_pass') {
+        throw "Frozen probe does not match desktop executable"
+    }
     & ./tooling/windows_desktop_probe.ps1 -SyntheticBackup $fixtureZip -Exe (Join-Path $wang "Wang.exe") -ResultPath (Join-Path $PSScriptRoot "dist/windows-desktop-smoke.json")
     Assert-TrackedSource
     Invoke-Checked "post-desktop bytes" { python -m tooling.portable_package verify-extraction $wang $zip }
+    if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $zipBefore -or
+        (Get-FileHash -LiteralPath $desktopExe -Algorithm SHA256).Hash -ne $exeBefore) {
+        throw "Candidate changed during native desktop checks"
+    }
+    $desktopEvidence = Get-Content -Raw -LiteralPath $desktopReport | ConvertFrom-Json -AsHashtable
+    $desktopEvidence['source_sha'] = $sourceCommit
+    $desktopEvidence['zip_sha256'] = $zipBefore
+    $desktopEvidence['exe_sha256'] = $exeBefore
+    $desktopEvidence['run_id'] = $env:GITHUB_RUN_ID
+    $desktopEvidence['run_attempt'] = $env:GITHUB_RUN_ATTEMPT
+    $desktopEvidence | ConvertTo-Json -Depth 6 | Set-Content -Encoding utf8 -LiteralPath $desktopReport
 } finally {
     if (Test-Path -LiteralPath $testRoot) { Remove-Item -LiteralPath $testRoot -Recurse -Force }
 }

@@ -9,7 +9,7 @@ from tooling.portable_package import ASSETS
 class CollectInventoryTests(unittest.TestCase):
     def test_collect_table_not_staging_controls_admission(self):
         with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
+            root = Path(tmp).resolve(strict=True)
             src = root / "source"
             build = src / "build" / "Wang"
             build.mkdir(parents=True)
@@ -28,7 +28,7 @@ class CollectInventoryTests(unittest.TestCase):
                 target = dist / (dest if kind == "EXECUTABLE" else "_internal/" + dest)
                 target.write_bytes(original.read_bytes())
                 rows.append((dest, str(original), kind))
-            for name in ("README.md", "选择工作目录.bat"):
+            for name in ("README.md", "THIRD_PARTY_NOTICES.txt", "选择工作目录.bat"):
                 (src / name).write_bytes(b"synthetic")
                 (dist / name).write_bytes(b"synthetic")
             toc = build / "COLLECT-00.toc"

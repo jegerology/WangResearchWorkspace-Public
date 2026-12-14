@@ -57,7 +57,7 @@ def inventory(toc, root, source_root, trusted_roots):
         expected[name] = output_hash
         # Preserve hashes and type without exposing absolute machine paths.
         inputs[name] = {"kind": kind, "source_sha256": source_hash, "output_sha256": output_hash}
-    for filename in ("README.md", "选择工作目录.bat"):
+    for filename in ("README.md", "THIRD_PARTY_NOTICES.txt", "选择工作目录.bat"):
         name = "Wang/" + filename
         source_hash = digest(source_root / filename)
         if digest(root / filename) != source_hash:

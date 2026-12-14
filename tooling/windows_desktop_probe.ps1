@@ -33,6 +33,8 @@ public static class WjInputDesktop {
     public static extern bool IsWindowVisible(IntPtr hWnd);
     [DllImport("user32.dll")]
     public static extern bool IsHungAppWindow(IntPtr hWnd);
+    [DllImport("user32.dll")]
+    public static extern uint GetDpiForWindow(IntPtr hWnd);
 }
 '@
         $desktop = [WjInputDesktop]::OpenInputDesktop(0, $false, 1)
@@ -112,12 +114,22 @@ try {
         New-Item -ItemType Directory -Path $config -Force | Out-Null
         $location = @{dir=$storePath; id=$meta.id} | ConvertTo-Json
         [IO.File]::WriteAllText((Join-Path $config 'location.json'), $location, [Text.UTF8Encoding]::new($false))
+        # Capture only the isolated profile and empty PATH for the no-args restart.
+        $restart = [Diagnostics.ProcessStartInfo]::new($exePath)
+        $restart.UseShellExecute = $false
+        $restart.WorkingDirectory = Split-Path $exePath -Parent
+        $null = $restart.Environment.Count
         $app = Start-Process -FilePath $exePath -WorkingDirectory (Split-Path $exePath -Parent) -PassThru
         $report.attempted_frozen_gui = $true
     } finally {
         $env:PATH = $previousPath
         foreach ($key in $isolatedVariables) { [Environment]::SetEnvironmentVariable($key,$priorEnv[$key],'Process') }
     }
+    foreach ($phase in 'edit','readback') {
+    if ($phase -eq 'readback') {
+        $app = [Diagnostics.Process]::Start($restart)
+    }
+    $report.webview2_child_process = $false
     $deadline = [DateTime]::UtcNow.AddSeconds(45)
     $target = "Wang " + [char]0xB7 + " Research Workspace"
     do {
@@ -149,11 +161,17 @@ try {
     $expectedPython = Join-Path (Split-Path $exePath -Parent) '_internal\python311.dll'
     $report.loaded_bundled_python311 = $pythonModule.Count -eq 1 -and $pythonModule[0].FileName -ieq $expectedPython
     if (!$report.loaded_bundled_python311) { throw "Frozen native process did not prove python311.dll loaded from the extracted bundle." }
-    $report.native_uia_interactions = & (Join-Path $PSScriptRoot 'windows_uia_smoke.ps1') -WindowHandle $app.MainWindowHandle
+    $report[$phase + '_dpi'] = [WjInputDesktop]::GetDpiForWindow($app.MainWindowHandle)
+    $result = & (Join-Path $PSScriptRoot 'windows_uia_smoke.ps1') -WindowHandle $app.MainWindowHandle -Evidence $report -ReadBack:($phase -eq 'readback')
+    if (@($result).Count -ne 1) { throw 'Ambiguous UIA result' }
+    if ($phase -eq 'edit') { $report.native_uia_interactions = $result }
+    else { $report.restart_readback = $result }
     if (!$app.CloseMainWindow() -or !$app.WaitForExit(18000) -or $app.ExitCode -ne 0) {
         throw "The no-args native window did not close cleanly."
     }
-    if ($report.native_uia_interactions -eq 'pass') {
+    if ($report.native_uia_interactions -ne 'pass') { break }
+    }
+    if ($report.native_uia_interactions -eq 'pass' -and $report.restart_readback -eq 'restart_readback_pass') {
         $report.result = "frozen_no_args_native_webview2_window_and_uia_pass"
     } else {
         $report.result = "native_window_verified_uia_not_verified"

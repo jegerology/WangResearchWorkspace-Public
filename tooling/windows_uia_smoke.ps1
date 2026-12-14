@@ -1,4 +1,4 @@
-param([Parameter(Mandatory=$true)][IntPtr] $WindowHandle)
+param([Parameter(Mandatory=$true)][IntPtr] $WindowHandle, [switch] $ReadBack, [System.Collections.IDictionary] $Evidence)
 $ErrorActionPreference='Stop'
 try {
     Add-Type -AssemblyName @('UIAutomationClient', 'UIAutomationTypes', 'System.Windows.Forms')
@@ -24,8 +24,12 @@ function Find-Control([string]$Name,[string]$Kind,[bool]$Exact=$true) {
         try {
             $n=[string]$item.Current.Name
             $kindMatches=(!$Kind -or $item.Current.ControlType.ProgrammaticName -eq "ControlType.$Kind")
-            if ($kindMatches -and !$item.Current.IsOffscreen -and (($Exact -and $n -ceq $Name) -or (!$Exact -and $n.Contains($Name)))) {
-                return $item
+            if (!$kindMatches -or ($Exact -and $n -cne $Name) -or (!$Exact -and !$n.Contains($Name))) { continue }
+            if (!$item.Current.IsOffscreen) { return $item }
+            # A matching link can be below the fold at high DPI. Never invoke it hidden.
+            [object]$scroll=$null
+            if ($item.TryGetCurrentPattern([System.Windows.Automation.ScrollItemPattern]::Pattern,[ref]$scroll)) {
+                $scroll.ScrollIntoView()
             }
         } catch [System.Windows.Automation.ElementNotAvailableException] {}
     }
@@ -33,6 +37,7 @@ function Find-Control([string]$Name,[string]$Kind,[bool]$Exact=$true) {
 function Wait-Control([string]$Name,[string]$Kind,[bool]$Exact=$true,[int]$Seconds=9) {
     $deadline=[DateTime]::UtcNow.AddSeconds($Seconds)
     do {
+        $script:root=[System.Windows.Automation.AutomationElement]::FromHandle($WindowHandle)
         $item=Find-Control $Name $Kind $Exact
         if ($item) { return $item }
         Start-Sleep -Milliseconds 200
@@ -60,18 +65,49 @@ function Send-SyntheticText($item,[string]$text) {
     $item.SetFocus()
     if ([WjSyntheticFocus]::GetForegroundWindow() -ne $WindowHandle) { throw "Unsafe keyboard target: synthetic Wang window not foreground." }
     [System.Windows.Forms.SendKeys]::SendWait('^a')
+    if ([WjSyntheticFocus]::GetForegroundWindow() -ne $WindowHandle -or !$item.Current.HasKeyboardFocus) { throw "Synthetic edit focus lost." }
     [System.Windows.Forms.SendKeys]::SendWait($text)
 }
-# Capability gate: do not type if the isolated instance does not expose an accessible WebView2 tree.
-$launchLink=Wait-Control 'Synthetic Windows GUI fixture' 'Hyperlink' $false 12
-if (!$launchLink) { 'not_verified_uia_page_tree_unavailable';return }
+function Open-Knowledge {
+    $nav=Wait-Control '专业知识' 'Button' $true 3
+    if (!$nav) {
+        Invoke-Control (Require-Control '菜单' 'Button')
+        $nav=Require-Control '专业知识' 'Button'
+    }
+    Invoke-Control $nav
+}
 try {
-    Invoke-Control $launchLink
-    Invoke-Control (Require-Control '返回列表' 'Button')
+    if (!$ReadBack) {
+        $launchLink=Wait-Control 'Synthetic Windows GUI fixture' 'Hyperlink' $false 20
+        $recent='not_visible'
+        $counts=@{}
+        foreach ($it in $root.FindAll($scope,$rawCondition)) {
+            try {
+                $key=$it.Current.ControlType.ProgrammaticName+'-offscreen-'+$it.Current.IsOffscreen
+                $counts[$key]=1+[int]$counts[$key]
+            } catch [System.Windows.Automation.ElementNotAvailableException] {}
+        }
+        if ($launchLink) {
+            try {
+                Invoke-Control $launchLink
+                $null=Require-Control 'Native initial synthetic body' 'Text' $false
+                Invoke-Control (Require-Control '返回列表' 'Button')
+                $recent='pass'
+            } catch { $recent='invocation_or_detail_not_verified' }
+        }
+        if ($null -ne $Evidence) { $Evidence['recent_work']=$recent; $Evidence['home_controls']=$counts }
+        Write-Information "Recent work: $recent" -InformationAction Continue
+    }
+    Open-Knowledge
     $search=Require-Control '搜索知识条目' 'Edit'
     Send-SyntheticText $search 'Synthetic Windows GUI fixture'
     if ((Get-EditValue $search) -ne 'Synthetic Windows GUI fixture') { throw "Search did not receive synthetic Windows keyboard input." }
     Invoke-Control (Require-Control 'Synthetic Windows GUI fixture' 'Button' $false)
+    if ($ReadBack) {
+        $null=Require-Control 'Native Windows document revision' 'Text' $false
+        'restart_readback_pass'
+        return
+    }
     $null=Require-Control '编辑' 'Button'
     Invoke-Control (Require-Control '专注模式' 'Button')
     if (Wait-Control '专业知识' 'Button' $true 1) { throw "Permanent left navigation remains visible in focus mode." }

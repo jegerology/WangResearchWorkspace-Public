@@ -9,7 +9,7 @@ from zipfile import ZipFile, ZIP_DEFLATED
 from wj_upgrade import APP_VERSION, compatibility_manifest
 from tooling.windows_member import MemberIndex, ordinary_stat, regular_zip_member, validate_name
 
-APP_FILES = {"Wang.exe", "README.md", "选择工作目录.bat"}
+APP_FILES = {"Wang.exe", "README.md", "THIRD_PARTY_NOTICES.txt", "选择工作目录.bat"}
 ASSETS = {"app.js", "index.html", "style.css", "recovery.html", "recovery.js", "recovery.css",
           "literature.html", "literature.js", "literature.css", "context-assistant.js", "context-assistant.css",
           "ui-preferences.js", "ui-preferences.css", "zotero-local.js",

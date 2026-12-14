@@ -8,7 +8,7 @@ from wj_literature import DDL as LITERATURE_DDL, PDF_MAX as LITERATURE_PDF_MAX, 
 from wj_upgrade import APP_VERSION, CURRENT_SCHEMA, preflight as schema_preflight, upgrade_database, install_fence
 from wj_projects import migrate as migrate_projects, get as get_project_links, update as update_project_links, project_objects
 from wj_core import file_sha
-from wj_startup_feedback import open_workspace, report_failure
+from wj_startup_feedback import desktop_fallback_text, open_workspace, report_failure, start_desktop
 from wj_backup_status import BackupStatus
 from wj_original_read import verified_open
 from wj_import_stages import mark_stage, PAYLOAD
@@ -63,6 +63,7 @@ class Store:
         self.files=self.dir/"library"/"attachments"
         self.lock=threading.RLock()
         self.import_lock=threading.Lock()
+        self.index_lock=threading.Lock()
         self.backup_status=BackupStatus()
         self.startup_recovery=None
         existing=self.db.exists()
@@ -441,6 +442,9 @@ class Handler(BaseHTTPRequestHandler):
             if path=='/api/workbench-layout':self.j(workbench_layout(self.store,arg('scope')));return
             if path=='/api/reader-layout':self.j(read_reader(self.store));return
             if path=='/api/learning-bundle':self.j(learning_mapping(self.store,arg('id')));return
+            if path=='/api/local-index':
+                from wj_local_index import index_status
+                self.j(index_status(self.store));return
             if path=='/api/archive-policy':self.j(archive_policy(self.store));return
             if path=='/api/ui-preferences':self.j(ui_preferences(self.store));return
             if path=='/api/profile':self.j(self.store.profile());return
@@ -533,6 +537,20 @@ class Handler(BaseHTTPRequestHandler):
             if u.path=='/api/learning-bundle':
                 if self.headers.get('Content-Type')!='application/zip':raise ValueError('请选择学习资料 ZIP')
                 self.j(receive_learning_bundle(self.store,self.rfile,int(self.headers.get('Content-Length','0')),mode=self.headers.get('X-WJ-Learning'),expected=self.headers.get('X-WJ-Bundle-SHA256',''),conflict=Conflict));return
+            if u.path=='/api/local-index':
+                request=self.read_json(1024)
+                if not isinstance(request,dict) or set(request)!={'confirmed','retry'} or request['confirmed'] is not True or type(request['retry']) is not bool:
+                    raise PermissionError('请明确确认本地索引操作')
+                if not self.store.index_lock.acquire(blocking=False):
+                    raise Conflict('已有本地索引批次正在处理')
+                try:
+                    from wj_local_index import rebuild_missing
+                    try:result=rebuild_missing(self.store,confirmed=True,retry=request['retry'])
+                    except (ValueError,OSError,sqlite3.Error,RuntimeError):
+                        raise ValueError('本地索引未完成；当前批次未确认成功，请核查原件及备份。') from None
+                    self.j(result)
+                finally:self.store.index_lock.release()
+                return
             if u.path=='/api/archive-policy':self.j(save_archive_policy(self.store,self.read_json(4096),Conflict));return
             if u.path=='/api/ui-preferences':self.j(save_ui_preferences(self.store,self.read_json(4096)));return
             if u.path=='/api/profile':self.j(self.store.save_profile(self.read_json()));return
@@ -694,20 +712,59 @@ def run_self_test():
 def main():
     p=argparse.ArgumentParser()
     p.add_argument('--data-dir');p.add_argument('--choose-dir',action='store_true')
+    p.add_argument('--setup-workspace',action='store_true',help='打开本地工作区设置向导')
+    p.add_argument('--index-local',choices=('resume','retry'),help='关闭工作台后恢复一批本地索引，或重试未提取项')
+    p.add_argument('--confirm-index',action='store_true',help='明确确认本地索引操作')
     p.add_argument('--port',type=int,default=0);p.add_argument('--no-browser',action='store_true')
     p.add_argument('--browser',action='store_true');p.add_argument('--self-test',action='store_true')
     p.add_argument('--restore',metavar='ZIP',help='校验备份并恢复到 --data-dir 指定的全新目录')
     a=p.parse_args()
+    if a.index_local:
+        if not a.data_dir or not a.confirm_index or a.restore or a.self_test or a.setup_workspace or a.choose_dir or a.browser:
+            p.error('--index-local requires --data-dir and --confirm-index; no other operation')
+        from wj_workspace_setup import existing_identity
+        from wj_local_index import rebuild_missing
+        try:
+            selected=existing_identity(a.data_dir, APP_HOME)
+            with WorkspaceLock(selected['path']):
+                if existing_identity(selected['path'], APP_HOME)['id']!=selected['id']:
+                    raise ValueError('工作区身份变化')
+                if schema_preflight(selected['path']/'database'/'workspace.db')!=CURRENT_SCHEMA:
+                    raise ValueError('请先完成正常工作区升级')
+                store=Store(selected['path'])
+                result=rebuild_missing(store,confirmed=True,retry=a.index_local=='retry')
+        except (ValueError,OSError,sqlite3.Error,RuntimeError):
+            p.exit(1,'本地索引未完成；请核查工作区及原件，保留已有备份。\n')
+        if sys.stdout is not None:print(dump(result),flush=True)
+        return
+    if a.confirm_index:p.error('--confirm-index requires --index-local')
+    if a.setup_workspace and (a.data_dir or a.restore or a.self_test or a.no_browser):
+        p.error('--setup-workspace requires an interactive standalone launch')
     if a.restore:
         if not a.data_dir:p.error('--restore requires --data-dir')
-        print(workspace_restore(a.restore,a.data_dir))
+        from wj_workspace_setup import checked_path
+        target=checked_path(a.data_dir, APP_HOME, fresh=True)
+        print(workspace_restore(a.restore,target))
         return
     if a.self_test:
         run_self_test()
         return
-    directory,cfg=select_location(a.data_dir,a.choose_dir,a.no_browser)
+    from wj_workspace_setup import wizard, checked_path, existing_identity
+    selected=None
+    def choose_workspace(initial):
+        nonlocal selected
+        selected=wizard(APP_HOME,initial=initial)
+        return selected['path'] if selected else None
+    directory,cfg=select_location(a.data_dir,a.choose_dir or a.setup_workspace,a.no_browser,
+                                  chooser=choose_workspace)
     if directory is None:return
+    if selected is not None and existing_identity(directory,APP_HOME)['id']!=selected['id']:
+        raise ValueError('工作区身份已变化，请重新选择')
+    if Path(directory).resolve().is_relative_to(APP_HOME) or APP_HOME.is_relative_to(Path(directory).resolve()):
+        raise ValueError('工作区与程序目录必须独立')
     with WorkspaceLock(directory) as workspace_lock:
+        if selected is not None and existing_identity(directory,APP_HOME)['id']!=selected['id']:
+            raise ValueError('工作区身份已变化，请重新选择')
         store=open_workspace(Store,directory)
         store.startup_recovery=workspace_lock.recovery
         if any(store.startup_recovery.values()) and sys.stderr is not None:
@@ -722,15 +779,15 @@ def main():
             if sys.platform=='win32' and not a.browser and not a.no_browser:
                 worker=threading.Thread(target=httpd.serve_forever,daemon=True);worker.start()
                 try:
-                    import webview
-                    webview.create_window('Wang · Research Workspace',url,width=1380,height=900,min_size=(900,620))
-                    webview.start(gui='edgechromium',debug=False)
-                except Exception:
-                    # Browser fallback still local; explicit control to stop local service.
+                    started,failure_log=start_desktop(url,config_root=cfg.parent)
+                    if started:return
+                    # Browser fallback stays local; log the desktop error before opening it.
                     import tkinter as tk
-                    webbrowser.open(url)
+                    try:browser_started=webbrowser.open(url)
+                    except Exception:browser_started=False
                     r=tk.Tk();r.title('Wang · 本地工作台')
-                    tk.Label(r,text='桌面窗口不可用，已尝试浏览器模式。\\n关闭本窗口以停止工作台。',padx=24,pady=18).pack()
+                    tk.Label(r,text=desktop_fallback_text(failure_log,browser_started),
+                             padx=24,pady=18,wraplength=540,justify='left').pack()
                     tk.Button(r,text='打开工作台',command=lambda:webbrowser.open(url)).pack(pady=4)
                     tk.Button(r,text='退出',command=r.destroy).pack(pady=8)
                     r.mainloop()
