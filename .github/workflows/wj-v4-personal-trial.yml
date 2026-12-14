@@ -1,13 +1,14 @@
 name: WJ v4 personal trial handoff
 on:
-  push:
-    branches: [wj-trial/v4-bbd9f8e]
+  pull_request:
+    types: [opened]
+    branches: ['rc1/portable-16']
 permissions:
   contents: read
 jobs:
   build:
     # The original archive remains private; use only standard public runners.
-    if: ${{ !github.event.repository.private }}
+    if: ${{ !github.event.repository.private && github.event.pull_request.head.repo.id == github.event.repository.id && github.head_ref == 'wj-trial/v4-bbd9f8e' }}
     runs-on: windows-2025
     timeout-minutes: 35
     outputs:
