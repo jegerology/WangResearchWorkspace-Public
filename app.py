@@ -8,7 +8,7 @@ from wj_literature import DDL as LITERATURE_DDL, PDF_MAX as LITERATURE_PDF_MAX, 
 from wj_upgrade import APP_VERSION, CURRENT_SCHEMA, preflight as schema_preflight, upgrade_database, install_fence
 from wj_projects import migrate as migrate_projects, get as get_project_links, update as update_project_links, project_objects
 from wj_core import file_sha
-from wj_startup_feedback import open_workspace, report_failure
+from wj_startup_feedback import desktop_fallback_text, open_workspace, report_failure, start_desktop
 from wj_backup_status import BackupStatus
 from wj_original_read import verified_open
 from wj_import_stages import mark_stage, PAYLOAD
@@ -779,15 +779,15 @@ def main():
             if sys.platform=='win32' and not a.browser and not a.no_browser:
                 worker=threading.Thread(target=httpd.serve_forever,daemon=True);worker.start()
                 try:
-                    import webview
-                    webview.create_window('Wang · Research Workspace',url,width=1380,height=900,min_size=(900,620))
-                    webview.start(gui='edgechromium',debug=False)
-                except Exception:
-                    # Browser fallback still local; explicit control to stop local service.
+                    started,failure_log=start_desktop(url,config_root=cfg.parent)
+                    if started:return
+                    # Browser fallback stays local; log the desktop error before opening it.
                     import tkinter as tk
-                    webbrowser.open(url)
+                    try:browser_started=webbrowser.open(url)
+                    except Exception:browser_started=False
                     r=tk.Tk();r.title('Wang · 本地工作台')
-                    tk.Label(r,text='桌面窗口不可用，已尝试浏览器模式。\\n关闭本窗口以停止工作台。',padx=24,pady=18).pack()
+                    tk.Label(r,text=desktop_fallback_text(failure_log,browser_started),
+                             padx=24,pady=18,wraplength=540,justify='left').pack()
                     tk.Button(r,text='打开工作台',command=lambda:webbrowser.open(url)).pack(pady=4)
                     tk.Button(r,text='退出',command=r.destroy).pack(pady=8)
                     r.mainloop()
